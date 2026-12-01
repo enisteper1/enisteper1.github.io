@@ -141,12 +141,36 @@ footer{margin:80px 0 0;padding:24px 0 40px;border-top:1px solid var(--line);colo
       </div>
       <ul class="posts">
         <li class="post">
+          <a href="posts/hybrid-search.html">
+            <time datetime="2026-11">Nov 2026</time>
+            <span class="post-title">Hybrid search: when does combining BM25 and vectors help?</span>
+            <p class="post-take"><b>Takeaway:</b> complementary retrievers can improve each other, but the fusion rule matters. Smaller c helps HotpotQA, more GTE weight helps Quora, and WANDS favors equal-weight RRF. The gain must justify running both retrievers.</p>
+          </a>
+          <p class="post-links"><a href="https://github.com/enisteper1/e2e-search-lab/blob/main/retrieval/hybrid_bm25_gte.ipynb" rel="noopener">Notebook ↗</a></p>
+        </li>
+        <li class="post">
+          <a href="posts/semantic-search.html">
+            <time datetime="2026-11">Nov 2026</time>
+            <span class="post-title">Is vector search a solution?</span>
+            <p class="post-take"><b>Takeaway:</b> vector search can improve ranking while optimized BM25 offers stronger coverage elsewhere. Their strengths are complementary: each handles some queries better than the other. The right choice depends on what the search system needs to get right.</p>
+          </a>
+          <p class="post-links"><a href="https://github.com/enisteper1/e2e-search-lab/blob/main/retrieval/bm25_vs_gte_multidataset_results.ipynb" rel="noopener">Notebook ↗</a></p>
+        </li>
+        <li class="post">
+          <a href="posts/bm25-parameter-tuning.html">
+            <time datetime="2026-11">Nov 2026</time>
+            <span class="post-title">Tuning BM25: what do k1 and b change?</span>
+            <p class="post-take"><b>Takeaway:</b> BM25’s k1 and b control how repetition and document length affect ranking. Tuning them added 3.43 nDCG points on HotpotQA and improved recall, while Quora and WANDS gained much less. The useful balance depends on the dataset.</p>
+          </a>
+          <p class="post-links"><a href="https://github.com/enisteper1/e2e-search-lab/blob/main/retrieval/bm25_parameter_tuning.ipynb" rel="noopener">Notebook ↗</a></p>
+        </li>
+        <li class="post">
           <a href="posts/field-weighting.html">
             <time datetime="2026-11">Nov 2026</time>
-            <span class="post-title">Should product fields get different BM25 weights?</span>
-            <p class="post-take"><b>Takeaway:</b> weighting the fields is what pays, not splitting them or indexing more text. Letting the name dominate added 3.4 nDCG points with no new model; equal weights gained nothing, and gluing all five fields into one document made search worse.</p>
+            <span class="post-title">Should fields get different BM25 weights?</span>
+            <p class="post-take"><b>Takeaway:</b> favoring product names added 3.4 nDCG points on WANDS. HotpotQA favored passage text at twice the title’s weight, but gained only 0.3 points and lost recall. Equal weights helped neither dataset: the useful balance depends on what people search for.</p>
           </a>
-          <p class="post-links"><a href="https://github.com/enisteper1/e2e-search-lab/blob/main/retrieval/field_weighting_wands.ipynb" rel="noopener">Notebook ↗</a></p>
+          <p class="post-links"><a href="https://github.com/enisteper1/e2e-search-lab/blob/main/retrieval/field_weighting.ipynb" rel="noopener">Notebook ↗</a></p>
         </li>
         <li class="post">
           <a href="posts/tokenization.html">
