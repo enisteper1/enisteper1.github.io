@@ -144,7 +144,7 @@ footer{margin:80px 0 0;padding:24px 0 40px;border-top:1px solid var(--line);colo
           <a href="posts/wands-category-prediction.html">
             <time datetime="2026-12">Dec 2026</time>
             <span class="post-title">Product categorization on WANDS: when does hierarchy help?</span>
-            <p class="post-take"><b>Takeaway:</b> the category tree made SVM faster to train and helped ModernBERT find the right product family. For rare categories, class weighting and matching titles to category names helped ModernBERT more than routing through the tree.</p>
+            <p class="post-take"><b>Takeaway:</b> the category tree made Linear SVM much faster to train and helped ModernBERT identify the right product family more often. The SVM's predicted categories also improved BM25 ranking, slightly outperforming the catalog existing categories.</p>
           </a>
           <p class="post-links"><a href="https://github.com/enisteper1/e2e-search-lab/blob/main/category_prediction/wands_category_prediction.ipynb" rel="noopener">Notebook ↗</a></p>
         </li>

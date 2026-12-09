@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Product categorization on WANDS: when does hierarchy help? — Enis Teper</title>
-<meta name="description" content="Direct and hierarchical product classification on WANDS, including what changes when categories have only a few training examples.">
+<title>Product categorization on WANDS: does hierarchy help? — Enis Teper</title>
+<meta name="description" content="Direct and hierarchical product classification on WANDS, including rare categories and a test of how predicted category paths affect product search.">
 <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="sepia"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -105,7 +105,7 @@ article h3{font-size:17px;margin:18px 0 5px}
 <p class="byline"><time datetime="2026-12">December 2026</time> · <span id="rt">5 min read</span></p>
 
 <p class="lead">A product title can tell you that an item is a table. A catalog asks for a finer decision. Is it a console table, a coffee table, or something else in the same branch? With only a few labeled products in some categories, I wanted to know whether the category tree could help make that decision.</p>
-<p>In the Icecat experiment, a title alone brought Linear SVM within a quarter of a macro F1 point of ModernBERT. That gave me a reason to keep the input short for the next experiment. On WANDS, I kept titles as the input and tested where the taxonomy helps: in the sequence of decisions, in the training targets, or in the representation of a category. <a href="icecat-category-prediction.html">Read the Icecat experiment</a>.</p>
+<p>In the Icecat experiment, a title alone brought Linear SVM within a quarter of a macro F1 point of ModernBERT. That gave me a reason to keep the input short for the next experiment. On WANDS, I kept titles as the input and tested where the taxonomy helps: in the sequence of decisions, in the training targets, or in the representation of a category. I also tested whether the strongest classifier’s category predictions could improve product search. <a href="icecat-category-prediction.html">Read the Icecat experiment</a>.</p>
 
 <h2>One decision or a series of decisions?</h2>
 <p>For a title such as “oak console table with two drawers,” the direct model chooses a complete path in one decision. The top-down model might choose <strong>Furniture</strong>, then <strong>Living Room Furniture</strong>, then <strong>Console Tables</strong>. Each decision narrows the next set of candidates. An early mistake can send the product into a branch where the correct category is unavailable.</p>
@@ -179,10 +179,28 @@ article h3{font-size:17px;margin:18px 0 5px}
 <h2>Why did Linear SVM lead here?</h2>
 <p>A catalog title can name the category almost directly. A phrase like “console table” gives TF-IDF and Linear SVM a useful signal, even when the category has few labeled examples. The tree gives each SVM a smaller decision to learn. That may help explain why the hierarchical baseline fit quickly and performed well on this title-only split.</p>
 
+<h2>We can predict categories. Does that improve search?</h2>
+<p>The hierarchical SVM had the highest exact-path accuracy in the classification comparison. I used its predictions to test whether adding category text to BM25 could improve product search.</p>
+<p>Imagine searching for “console table.” One product is titled “Oak entryway table with two drawers,” and its description lists the dimensions and materials. Neither field contains “console.” Here’s how the three BM25 setups would score that product:</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="BM25 console table example">
+<table class="res method-results">
+<thead><tr><th scope="col">Condition</th><th scope="col">What BM25 sees</th><th scope="col">Effect on this product</th></tr></thead>
+<tbody>
+<tr><th scope="row">No category</th><td>Product title and description</td><td>“Table” matches in the title.</td></tr>
+<tr><th scope="row">Predicted category</th><td>Title, description, and the path predicted by the hierarchical SVM</td><td>If the predicted path is <strong>Furniture / Living Room Furniture / Console Tables</strong>, the category field also matches “console.” This can move the product up the results.</td></tr>
+<tr><th scope="row">Catalog category</th><td>Title, description, and the existing WANDS catalog path</td><td>If the catalog path is <strong>Furniture / Living Room Furniture / Accent Tables</strong>, the category field adds no match for “console.”</td></tr>
+</tbody>
+</table>
+</div>
+<p>I ran all three setups on the same 8,111 held-out products and 378 test queries. I chose the category field weight on separate validation queries and used it for both category fields. nDCG@10 rose from <strong>0.6914</strong> without categories to <strong>0.7079</strong> with predicted categories. The predicted paths even edged out the existing catalog paths, which scored <strong>0.7034</strong> on this test subset. One possible reason is that some predicted paths match the query wording more closely than the catalog paths do. In the example above, “Console Tables” gives BM25 a match on “console” that “Accent Tables” misses. <a href="https://github.com/enisteper1/e2e-search-lab/blob/main/retrieval/wands_category_retrieval.ipynb" rel="noopener">See the retrieval notebook</a>.</p>
+
+<p>Here I predicted a category from each product title. I left query-to-category prediction for future work because WANDS has relatively few search queries for evaluating it. A search system could also predict a category from the shopper’s query and use it either to filter results to that category or to boost matching products in the ranking. For “console table,” that could mean showing only products in <strong>Console Tables</strong> or moving them higher while keeping other results available.</p>
+
 <h2>So when does hierarchy help?</h2>
 <p><strong>When the tree breaks a large decision into smaller ones.</strong> On WANDS, the branch classifiers made Linear SVM much faster to fit and gave it a small gain in complete-path accuracy. This was the clearest practical benefit of using the tree.</p>
 <p><strong>When getting the product family right has value on its own.</strong> Top-down ModernBERT picked the right broad category more often, but it was slightly less accurate on complete paths. I would use that trade-off for routing products to a department or narrowing a review queue. For an exact category assignment, I would start with a model that scores complete paths and measure how often early branch choices would have discarded the right answer.</p>
 <p><strong>When rare categories are the problem, the tree alone may do little.</strong> Top-down ModernBERT gave up some rare-path macro F1 relative to direct ModernBERT. Class weighting and matching titles to category text helped more in that group. For this catalog, I would choose the technique based on the errors I need to fix.</p>
+<p><strong>When category text gives search another match.</strong> On the held-out products, adding the hierarchical SVM’s predicted paths helped BM25 rank relevant products higher.</p>
   </article>
   </main>
   <footer>
