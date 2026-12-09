@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Product categorization on WANDS: when does hierarchy help? — Enis Teper</title>
+<meta name="description" content="Direct and hierarchical product classification on WANDS, including what changes when categories have only a few training examples.">
+<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="sepia"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ground:#F2F4F3; --surface:#FFFFFF; --ink:#16202A; --muted:#56616D; --line:#D9DEE2; --accent:#1F3FC4;
+  --serif:"Newsreader","Iowan Old Style",Georgia,serif;
+  --sans:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme]){
+    --ground:#0F151B; --surface:#161E26; --ink:#E4E8EC; --muted:#9AA5B1; --line:#2A3540; --accent:#9DB0FF;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0F151B; --surface:#161E26; --ink:#E4E8EC; --muted:#9AA5B1; --line:#2A3540; --accent:#9DB0FF;
+}
+/* Reading theme: warm, paper-like tones that are easier on the eyes */
+:root[data-theme="sepia"]{
+  --ground:#F4ECD8; --surface:#FBF6E9; --ink:#3B2F22; --muted:#6B5C48; --line:#E2D5B9; --accent:#8A4B12;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.6}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.wrap{max-width:720px;margin:0 auto;padding:0 24px}
+/* Header with home link and theme button */
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0}
+.home{font-family:var(--serif);font-weight:500;font-size:21px;color:var(--ink);text-decoration:none;padding:6px 0}
+.home:hover{color:var(--accent)}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;min-width:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent)}
+.icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.icon-btn svg{width:18px;height:18px;flex:none;display:none}
+.icon-btn[data-mode="light"] .i-light,.icon-btn[data-mode="sepia"] .i-sepia,.icon-btn[data-mode="dark"] .i-dark{display:block}
+.progress{position:fixed;top:0;left:0;height:3px;width:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0);z-index:10}
+
+h1{font-family:var(--serif);font-weight:500;font-size:clamp(30px,5vw,42px);line-height:1.15;letter-spacing:-.015em;margin:28px 0 10px}
+.byline{margin:0 0 24px;font-size:14px;color:var(--muted)}
+p{margin:0 0 14px}
+.lead{font-size:19px}
+h2{font-family:var(--serif);font-weight:500;font-size:26px;line-height:1.2;margin:36px 0 10px}
+code{font-size:.92em;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.tablewrap{overflow-x:auto;margin:20px 0 4px;-webkit-overflow-scrolling:touch}
+.res{border-collapse:collapse;width:100%;min-width:460px;font-size:15px;font-variant-numeric:tabular-nums}
+.res caption{text-align:left;color:var(--muted);font-size:14px;padding-bottom:8px}
+.res th,.res td{padding:8px 12px;text-align:right;border-bottom:1px solid var(--line)}
+.res th:first-child,.res td:first-child{text-align:left}
+.res thead th{font-weight:600;border-bottom:2px solid var(--ink)}
+.res tr.best td{font-weight:600;background:var(--surface)}
+.res td .d{display:block;font-size:12.5px;color:var(--muted);font-weight:400}
+ .res tbody th{font-weight:500}
+footer{margin:56px 0 0;padding:24px 0 48px;border-top:1px solid var(--line);color:var(--muted);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+@media (max-width:560px){body{font-size:16px}}
+.method-figure,.score-figure{margin:22px 0;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.method-figure figcaption,.score-figure figcaption{color:var(--muted);font-size:14px;margin-bottom:12px}
+.method-figure dl{margin:0}
+.method-figure dt{font-weight:600}
+.method-figure dd{margin:4px 0 12px}
+.method-figure dd:last-child{margin-bottom:0}
+.method-steps{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;padding:0;list-style:none}
+.method-steps li{padding:3px 8px;border:1px solid var(--line);border-radius:6px;font-size:14px}
+.method-steps li.arrow{padding:0;border:0;color:var(--muted)}
+.score-group{margin:0 0 9px}
+.score-group h3{margin:0 0 3px;font-size:15px;font-weight:600}
+.score-row,.score-axis{display:grid;grid-template-columns:4.8rem minmax(0,1fr) 3rem;align-items:center;gap:7px;font-size:13px;font-variant-numeric:tabular-nums}
+.score-row strong{text-align:right;font-weight:500}
+.score-track{display:block;height:9px;border-radius:4px;background:var(--line)}
+.score-fill{display:block;width:var(--share);height:100%;border-radius:4px;background:var(--accent)}
+.score-row.weighted .score-fill{background:var(--muted)}
+.score-axis span{grid-column:2;display:flex;justify-content:space-between;color:var(--muted)}
+article h3{font-size:17px;margin:18px 0 5px}
+.method-results{min-width:660px}
+.method-results .purpose,.method-results th:nth-child(2){text-align:left}
+.method-results .purpose{min-width:200px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<div class="wrap">
+  <header class="top">
+    <a class="home" href="../index.html#writing">Enis Teper</a>
+    <button type="button" class="icon-btn" id="theme" title="Change theme: Light, Reading, Dark">
+      <svg class="i-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="i-sepia" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2zM22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7z"/></svg>
+      <svg class="i-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <span class="lbl">Theme</span>
+    </button>
+  </header>
+  <main>
+  <article>
+<h1>Product categorization on WANDS: when does hierarchy help?</h1>
+<p class="byline"><time datetime="2026-12">December 2026</time> · <span id="rt">5 min read</span></p>
+
+<p class="lead">A product title can tell you that an item is a table. A catalog asks for a finer decision. Is it a console table, a coffee table, or something else in the same branch? With only a few labeled products in some categories, I wanted to know whether the category tree could help make that decision.</p>
+<p>In the Icecat experiment, a title alone brought Linear SVM within a quarter of a macro F1 point of ModernBERT. That gave me a reason to keep the input short for the next experiment. On WANDS, I kept titles as the input and tested where the taxonomy helps: in the sequence of decisions, in the training targets, or in the representation of a category. <a href="icecat-category-prediction.html">Read the Icecat experiment</a>.</p>
+
+<h2>One decision or a series of decisions?</h2>
+<p>For a title such as “oak console table with two drawers,” the direct model chooses a complete path in one decision. The top-down model might choose <strong>Furniture</strong>, then <strong>Living Room Furniture</strong>, then <strong>Console Tables</strong>. Each decision narrows the next set of candidates. An early mistake can send the product into a branch where the correct category is unavailable.</p>
+<p>I compared both strategies with TF-IDF and Linear SVM, then with ModernBERT. The SVMs share a TF-IDF representation. The ModernBERT variants encode the title once and differ in the prediction head and training objective. All runs use the same 25,216 training titles, 8,111 validation titles, and 8,111 test titles. For the main comparison, all nine ModernBERT variants shared a 15-epoch cap and the same early stopping rule. I selected each checkpoint by validation macro F1.</p>
+
+<figure class="method-figure">
+<figcaption>One title, two ways to reach the category. The path below is illustrative.</figcaption>
+<dl>
+<dt>Direct: score complete paths</dt>
+<dd><ol class="method-steps"><li>Oak console table</li><li class="arrow" aria-hidden="true">→</li><li>Furniture / Living Room Furniture / Console Tables</li></ol></dd>
+<dt>Top-down: choose a child at each step</dt>
+<dd><ol class="method-steps"><li>Oak console table</li><li class="arrow" aria-hidden="true">→</li><li>Furniture</li><li class="arrow" aria-hidden="true">→</li><li>Living Room Furniture</li><li class="arrow" aria-hidden="true">→</li><li>Console Tables</li></ol></dd>
+</dl>
+</figure>
+<p>The SVM variants both fit one TF-IDF vectorizer. The direct model trains one classifier over full paths. The top-down model trains small classifiers only where a branch has multiple options. ModernBERT likewise encodes each title once. Its top-down head scores the valid children at the current node and can stop where a catalog path ends.</p>
+
+<h2>What the tree changed</h2>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Direct and hierarchical results"><table class="res">
+<caption>Test results on the same 8,111 WANDS product titles.</caption>
+<thead><tr><th scope="col">Model</th><th scope="col">Exact path</th><th scope="col">Macro F1</th><th scope="col">Root accuracy</th><th scope="col">Fit time</th></tr></thead>
+<tbody>
+<tr><th scope="row">Direct Linear SVM</th><td>78.15%</td><td>0.4353</td><td>96.49%</td><td>102.6 s</td></tr>
+<tr><th scope="row">Hierarchical Linear SVM</th><td>78.30%</td><td>0.4431</td><td>96.86%</td><td>4.9 s</td></tr>
+<tr><th scope="row">Direct ModernBERT</th><td>75.75%</td><td>0.4126</td><td>95.89%</td><td>2027.4 s</td></tr>
+<tr><th scope="row">Hierarchical ModernBERT</th><td>75.54%</td><td>0.4034</td><td>96.17%</td><td>1774.6 s</td></tr>
+</tbody></table></div>
+<p><strong>For SVM, the clearest difference was fitting time.</strong> The hierarchical model trained in about 5 seconds, compared with 103 seconds for direct SVM. It also got 12 more complete paths right out of 8,111. Those timings cover classifier fitting and exclude TF-IDF preparation and prediction.</p>
+<p><strong>For ModernBERT, the tree helped at the top.</strong> Root accuracy rose from 95.89% to 96.17%, while exact-path accuracy and macro F1 slipped slightly. A better first decision can still end at the wrong category. In an earlier checkpoint-only comparison, summing the conditional log probabilities along every valid path, including the stop decision, recovered 29 net correct paths compared with taking the best child at each step, while macro F1 dipped slightly. I treated that as a decoder experiment on its own.</p>
+
+<h2>Using the taxonomy without committing to a branch</h2>
+<p>The top-down results made me ask whether the tree could help during training while leaving all complete paths available at inference.</p>
+<h3>Ancestor supervision</h3>
+<p>The model learns the complete path and receives an additional loss for its parent labels. For example, a console table provides training targets for its furniture branch as well as its complete path. At test time only the full-path head chooses the answer. This variant had the best root accuracy among the ModernBERT runs (96.28%), while direct ModernBERT had slightly higher overall macro F1.</p>
+<h3>Category graph</h3>
+<p>Every category prefix is a node. With edges enabled, the head averages the representations of the parent and children and combines that average with the node’s own representation. The control feeds the same layer the node’s own vector in place of its neighbors. Both versions compare the title embedding with complete-path embeddings. Compared with the same head without edges, overall macro F1 rose from 0.3708 to 0.3798. Both graph runs trailed the direct model.</p>
+<h3>Matryoshka embeddings</h3>
+<p>The Matryoshka heads use increasingly long prefixes of a single embedding: 32 dimensions for the root, 64 for the second level, 128 for the third, and 256 for the complete path. The 256-dimensional reference heads use the full vector at every level. Each level is scored independently, so the short-vector root prediction cannot rule out a path for the full-width head. The Matryoshka run had the best ModernBERT exact-path accuracy, but its short root head still lost macro F1 against the full-width root head (0.5949 vs. 0.6176).</p>
+
+<h2>What changes when a category has only a few examples?</h2>
+<p>There are 457 test products across 380 paths with one to five training examples. <strong>Class-balanced loss</strong> keeps the direct classifier and increases the weight of mistakes on paths with fewer training products. <strong>Two-tower matching</strong> uses one shared encoder with separate projections for titles and written category paths. It learns from correct paths and sampled alternatives, including siblings where available. At test time it compares each title with precomputed embeddings of all training paths.</p>
+<p>On those rare paths, direct ModernBERT got 24.73% of complete paths right. Class weighting raised that to 28.01%, two-tower to 29.10%, and hierarchical SVM reached 31.73%. Across all products, two-tower gave up substantially more first-place predictions.</p>
+
+<h2>Overall comparison</h2>
+<p>Macro F1 gives every evaluated path equal weight. Weighted F1 weights each path by how many test products belong to it. Reading them together shows whether a strong average across products extends to the less common paths.</p>
+<figure class="score-figure">
+<figcaption>Macro and weighted F1 on the full test split, shown on the same 0–1 scale.</figcaption>
+<div class="score-group"><h3>Hierarchical SVM</h3><div class="score-row"><span>Macro</span><span class="score-track" aria-hidden="true"><span class="score-fill" style="--share:44.31%"></span></span><strong>0.4431</strong></div><div class="score-row weighted"><span>Weighted</span><span class="score-track" aria-hidden="true"><span class="score-fill" style="--share:73.41%"></span></span><strong>0.7341</strong></div></div>
+<div class="score-group"><h3>Direct ModernBERT</h3><div class="score-row"><span>Macro</span><span class="score-track" aria-hidden="true"><span class="score-fill" style="--share:41.26%"></span></span><strong>0.4126</strong></div><div class="score-row weighted"><span>Weighted</span><span class="score-track" aria-hidden="true"><span class="score-fill" style="--share:72.32%"></span></span><strong>0.7232</strong></div></div>
+<div class="score-group"><h3>Class-balanced direct</h3><div class="score-row"><span>Macro</span><span class="score-track" aria-hidden="true"><span class="score-fill" style="--share:42.37%"></span></span><strong>0.4237</strong></div><div class="score-row weighted"><span>Weighted</span><span class="score-track" aria-hidden="true"><span class="score-fill" style="--share:71.25%"></span></span><strong>0.7125</strong></div></div>
+<div class="score-group"><h3>Two-tower ModernBERT</h3><div class="score-row"><span>Macro</span><span class="score-track" aria-hidden="true"><span class="score-fill" style="--share:40.09%"></span></span><strong>0.4009</strong></div><div class="score-row weighted"><span>Weighted</span><span class="score-track" aria-hidden="true"><span class="score-fill" style="--share:66.90%"></span></span><strong>0.6690</strong></div></div>
+<div class="score-axis" aria-hidden="true"><span><b>0</b><b>0.50</b><b>1.00</b></span></div>
+</figure>
+
+<div class="tablewrap" tabindex="0" role="region" aria-label="All model results"><table class="res method-results">
+<caption>All classifier runs on the same 8,111 WANDS test titles.</caption>
+<thead><tr><th scope="col">Model</th><th scope="col">What it tests</th><th scope="col">Exact path</th><th scope="col">Macro F1</th><th scope="col">Weighted F1</th></tr></thead>
+<tbody>
+<tr><th scope="row">Direct Linear SVM</th><td class="purpose">Test a single word-based classifier over all complete paths.</td><td>78.15%</td><td>0.4353</td><td>0.7351</td></tr>
+<tr><th scope="row">Hierarchical Linear SVM</th><td class="purpose">Test whether smaller branch classifiers improve accuracy or fit time.</td><td>78.30%</td><td>0.4431</td><td>0.7341</td></tr>
+<tr><th scope="row">Class-balanced direct</th><td class="purpose">Give sparsely represented paths more influence during training.</td><td>74.15%</td><td>0.4237</td><td>0.7125</td></tr>
+<tr><th scope="row">Matryoshka level heads</th><td class="purpose">Test how much category detail shorter embedding prefixes preserve.</td><td>75.98%</td><td>0.4171</td><td>0.7273</td></tr>
+<tr><th scope="row">256D level heads</th><td class="purpose">Measure the same level tasks with the full embedding as a reference.</td><td>75.60%</td><td>0.4127</td><td>0.7243</td></tr>
+<tr><th scope="row">Direct ModernBERT</th><td class="purpose">Test a contextual title encoder with a single complete-path head.</td><td>75.75%</td><td>0.4126</td><td>0.7232</td></tr>
+<tr><th scope="row">Ancestor supervision</th><td class="purpose">Teach upper categories while choosing the complete path in one step.</td><td>75.86%</td><td>0.4087</td><td>0.7217</td></tr>
+<tr><th scope="row">Top-down ModernBERT</th><td class="purpose">Test valid branch-by-branch decisions with the same title encoder.</td><td>75.54%</td><td>0.4034</td><td>0.7186</td></tr>
+<tr><th scope="row">Two-tower ModernBERT</th><td class="purpose">Test whether matching the title to category text helps when labels are sparse.</td><td>67.60%</td><td>0.4009</td><td>0.6690</td></tr>
+<tr><th scope="row">Graph head, parent–child edges</th><td class="purpose">Share information between neighboring category nodes.</td><td>74.81%</td><td>0.3798</td><td>0.7121</td></tr>
+<tr><th scope="row">Graph head, no edges</th><td class="purpose">Measure the same graph head using each node’s own representation.</td><td>73.78%</td><td>0.3708</td><td>0.7036</td></tr>
+</tbody></table></div>
+
+<h2>Why did Linear SVM lead here?</h2>
+<p>A catalog title can name the category almost directly. A phrase like “console table” gives TF-IDF and Linear SVM a useful signal, even when the category has few labeled examples. The tree gives each SVM a smaller decision to learn. That may help explain why the hierarchical baseline fit quickly and performed well on this title-only split.</p>
+
+<h2>So when does hierarchy help?</h2>
+<p><strong>When the tree breaks a large decision into smaller ones.</strong> On WANDS, the branch classifiers made Linear SVM much faster to fit and gave it a small gain in complete-path accuracy. This was the clearest practical benefit of using the tree.</p>
+<p><strong>When getting the product family right has value on its own.</strong> Top-down ModernBERT picked the right broad category more often, but it was slightly less accurate on complete paths. I would use that trade-off for routing products to a department or narrowing a review queue. For an exact category assignment, I would start with a model that scores complete paths and measure how often early branch choices would have discarded the right answer.</p>
+<p><strong>When rare categories are the problem, the tree alone may do little.</strong> Top-down ModernBERT gave up some rare-path macro F1 relative to direct ModernBERT. Class weighting and matching titles to category text helped more in that group. For this catalog, I would choose the technique based on the errors I need to fix.</p>
+  </article>
+  </main>
+  <footer>
+    <a href="https://github.com/enisteper1/e2e-search-lab/blob/main/category_prediction/wands_category_prediction.ipynb" rel="noopener">WANDS notebook</a>
+    <a href="icecat-category-prediction.html">Icecat experiment</a>
+    <a href="../index.html#writing">More writing</a>
+  </footer>
+</div>
+<script>
+(function(){
+  // One button cycles Light -> Reading (warm) -> Dark. The choice is shared with
+  // the homepage; until one is made, the page follows the system light/dark setting.
+  var root=document.documentElement, btn=document.getElementById("theme");
+  var MODES=["light","sepia","dark"], NAMES={light:"Light",sepia:"Reading",dark:"Dark"};
+  function cur(){ var t=root.getAttribute("data-theme"); return MODES.indexOf(t)>=0?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"); }
+  function sync(){ var m=cur(); btn.setAttribute("data-mode",m); btn.querySelector(".lbl").textContent=NAMES[m]; btn.setAttribute("aria-label","Theme: "+NAMES[m]+". Change theme"); }
+  btn.addEventListener("click",function(){
+    var next=MODES[(MODES.indexOf(cur())+1)%MODES.length];
+    root.setAttribute("data-theme",next);
+    try{localStorage.setItem("theme",next)}catch(e){}
+    sync();
+  });
+  sync();
+  // Reading time and progress bar
+  var art=document.querySelector("article");
+  var readable=art.cloneNode(true);
+  readable.querySelectorAll('svg').forEach(function(el){el.remove()});
+  var words=(readable.textContent||'').trim().split(/\s+/).length;
+  document.getElementById("rt").textContent=Math.max(1,Math.round(words/220))+" min read";
+  var bar=document.getElementById("progress");
+  function prog(){
+    var max=document.documentElement.scrollHeight-innerHeight;
+    bar.style.transform="scaleX("+(max>0?Math.min(1,scrollY/max):0)+")";
+  }
+  addEventListener("scroll",prog,{passive:true}); addEventListener("resize",prog); prog();
+})();
+</script>
+</body>
+</html>
