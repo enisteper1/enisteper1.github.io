@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Does a larger corpus need a larger embedding model? — Enis Teper</title>
+<meta name="description" content="A controlled HotpotQA experiment: the corpus grows 105×, but GTE-large’s lead over small stays near 3.3 nDCG points. Does corpus growth justify a larger model?">
+<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="sepia"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ground:#F2F4F3; --surface:#FFFFFF; --ink:#16202A; --muted:#56616D; --line:#D9DEE2; --accent:#1F3FC4;
+  --serif:"Newsreader","Iowan Old Style",Georgia,serif;
+  --sans:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme]){
+    --ground:#0F151B; --surface:#161E26; --ink:#E4E8EC; --muted:#9AA5B1; --line:#2A3540; --accent:#9DB0FF;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0F151B; --surface:#161E26; --ink:#E4E8EC; --muted:#9AA5B1; --line:#2A3540; --accent:#9DB0FF;
+}
+/* Reading theme: warm, paper-like tones that are easier on the eyes */
+:root[data-theme="sepia"]{
+  --ground:#F4ECD8; --surface:#FBF6E9; --ink:#3B2F22; --muted:#6B5C48; --line:#E2D5B9; --accent:#8A4B12;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.6}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.wrap{max-width:720px;margin:0 auto;padding:0 24px}
+/* Header with home link and theme button */
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0}
+.home{font-family:var(--serif);font-weight:500;font-size:21px;color:var(--ink);text-decoration:none;padding:6px 0}
+.home:hover{color:var(--accent)}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;min-width:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent)}
+.icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.icon-btn svg{width:18px;height:18px;flex:none;display:none}
+.icon-btn[data-mode="light"] .i-light,.icon-btn[data-mode="sepia"] .i-sepia,.icon-btn[data-mode="dark"] .i-dark{display:block}
+.progress{position:fixed;top:0;left:0;height:3px;width:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0);z-index:10}
+
+h1{font-family:var(--serif);font-weight:500;font-size:clamp(30px,5vw,42px);line-height:1.15;letter-spacing:-.015em;margin:28px 0 10px}
+.byline{margin:0 0 24px;font-size:14px;color:var(--muted)}
+p{margin:0 0 14px}
+.lead{font-size:19px}
+h2{font-family:var(--serif);font-weight:500;font-size:26px;line-height:1.2;margin:36px 0 10px}
+code{font-size:.92em;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.tablewrap{overflow-x:auto;margin:20px 0 4px;-webkit-overflow-scrolling:touch}
+.res{border-collapse:collapse;width:100%;min-width:460px;font-size:15px;font-variant-numeric:tabular-nums}
+.res caption{text-align:left;color:var(--muted);font-size:14px;padding-bottom:8px}
+.res th,.res td{padding:8px 12px;text-align:right;border-bottom:1px solid var(--line)}
+.res th:first-child,.res td:first-child{text-align:left}
+.res thead th{font-weight:600;border-bottom:2px solid var(--ink)}
+.res tr.best td{font-weight:600;background:var(--surface)}
+.res td .d{display:block;font-size:12.5px;color:var(--muted);font-weight:400}
+.res.ex{min-width:560px}
+.res.ex th,.res.ex td{text-align:left;vertical-align:top}
+.res.ex td:first-child{white-space:nowrap;font-weight:500}
+.res.ex ol{margin:0;padding-left:18px}
+.res.ex li{margin:0 0 2px}
+.lb{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:4px;font-size:12px;font-weight:600;text-align:center;border:1px solid var(--line)}
+.lb.l2{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.lb.l1{border-color:var(--accent);color:var(--accent)}
+.lb.l0{color:var(--muted)}
+.t{display:inline-block;margin:2px 4px 2px 0;padding:0 7px;border:1px solid var(--line);border-radius:4px;background:var(--surface);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px;line-height:1.6}
+.q{font-family:var(--serif);font-weight:500;font-size:21px;margin:22px 0 6px}
+.q+p{margin-bottom:10px}
+.formula{margin:16px 0;padding:12px 16px;background:var(--surface);border:1px solid var(--line);border-radius:8px;font-family:var(--serif);font-size:18px;overflow-x:auto;white-space:nowrap}
+.chart{margin:24px 0 8px}
+.chartwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.chart svg{display:block;width:100%;min-width:520px;height:auto}
+.chart text{fill:var(--muted);font-size:12px;font-family:inherit}
+.chart .gl{stroke:var(--line);stroke-width:1}
+.chart circle{stroke:var(--surface);stroke-width:1.5}
+.chart figcaption{margin-top:6px;font-size:14px;color:var(--muted);max-width:64ch}
+.chart .stem{stroke-width:2}
+.chart .pos{fill:var(--accent);stroke:var(--accent)}
+.chart .neg{fill:var(--muted);stroke:var(--muted)}
+.chart .zero{stroke:var(--ink);stroke-width:1}
+.chart .name{fill:var(--ink);font-size:12.5px}
+.chart .val{font-size:12px}
+/* Heatmap: cell shade = score, outline = beats concatenated text */
+.chart.heat svg{min-width:420px;max-width:560px}
+.chart .cell{fill:var(--accent);stroke:none}
+.chart .cellbg{fill:var(--surface);stroke:var(--line);stroke-width:1}
+.chart .win{fill:none;stroke:var(--ink);stroke-width:2}
+.chart .cv{fill:var(--ink);font-size:13px;font-weight:500}
+.chart .cv.on{fill:var(--surface)}
+.chart .axt{fill:var(--ink);font-size:13px;font-weight:500}
+.tags{list-style:none;margin:28px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px;font-size:14px}
+.tags li{padding:2px 10px;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:var(--muted)}
+footer{margin:56px 0 0;padding:24px 0 48px;border-top:1px solid var(--line);color:var(--muted);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+
+.tablist{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto;-webkit-overflow-scrolling:touch;margin:20px 0 0}
+.tablist button{font:inherit;font-size:15px;font-weight:500;color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 14px;cursor:pointer;white-space:nowrap}
+.tablist button:hover{color:var(--ink)}
+.tablist button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tablist button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:4px}
+.panel[hidden]{display:none}
+@media (max-width:560px){ body{font-size:16px} }
+
+.chart svg{min-width:520px}.chart{margin:28px 0 20px}
+.chart .small{stroke:var(--small);fill:var(--small)}
+.chart .base{stroke:var(--base);fill:var(--base)}
+.chart .large{stroke:var(--large);fill:var(--large)}
+:root{--small:#16856b;--base:#1f3fc4;--large:#b66b16}
+:root[data-theme="dark"]{--small:#64ceb0;--base:#9db0ff;--large:#efb963}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){--small:#64ceb0;--base:#9db0ff;--large:#efb963}}
+.chart .series{fill:none;stroke-width:2.5}.chart .dot{stroke:var(--surface);stroke-width:1.5}
+</style>
+</head>
+<body>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<div class="wrap">
+  <header class="top">
+    <a class="home" href="../index.html#writing">Enis Teper</a>
+    <button type="button" class="icon-btn" id="theme" title="Change theme: Light, Reading, Dark">
+      <svg class="i-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="i-sepia" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2zM22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7z"/></svg>
+      <svg class="i-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <span class="lbl">Theme</span>
+    </button>
+  </header>
+<article>
+<h1>Does a larger corpus need a larger embedding model?</h1>
+<p class="byline">December 27, 2026 · <span id="rt">6 min read</span></p>
+<p class="lead">As a search corpus grows, does a larger embedding model gain a bigger advantage? This is the question I designed the experiment to measure. I held the HotpotQA queries and all labeled relevant passages fixed, then expanded the candidate pool from 50,000 to 5.23 million documents. <strong>The corpus grew about 105×, yet GTE-large’s lead over GTE-small stayed near 3.3 nDCG@10 points.</strong> Large performed better at every size; corpus growth did not produce clear evidence of a widening lead.</p>
+<p>More documents mean more candidates competing for the top results. It is reasonable to ask whether a higher-capacity model handles that competition better. The measurement that answers this question is how the <em>gap between models changes</em> as documents are added. I compare GTE-small, base and large across four nested candidate pools, using the same queries and preserving every labeled relevant passage.</p>
+<p>The <a href="semantic-search.html">previous vector-search experiment</a> compared GTE-small with BM25. Here, the main experiment tests whether corpus growth strengthens the case for upgrading the embedding model. Comparisons across WANDS, Quora and HotpotQA provide additional context, while encoding and storage measurements show what the upgrade costs.</p>
+<h2>What gets bigger?</h2>
+<p>An embedding model maps each query and document to a vector. Retrieval compares those vectors and returns the closest documents. A larger model changes the representations we search with; a larger corpus changes how many candidates compete for the top positions.</p>
+<div class="tablewrap"><table class="res"><caption>Three sizes from the same GTE family.</caption><thead><tr><th scope="col">Model</th><th scope="col">Parameters</th><th scope="col">Vector dimensions</th></tr></thead><tbody><tr><th scope="row">GTE-small</th><td>33.4M</td><td>384</td></tr><tr><th scope="row">GTE-base</th><td>109.5M</td><td>768</td></tr><tr><th scope="row">GTE-large</th><td>335.1M</td><td>1,024</td></tr></tbody></table></div><p>Large has about ten times as many parameters as small, and each document vector has 2.67 times as many dimensions. Model size affects encoding work. Vector size also affects storage and similarity computation. Both matter when asking whether the quality gain earns its cost.</p>
+<h2>Same questions, more candidates</h2>
+<p>I used 7,405 HotpotQA test queries and four corpus sizes: 50,000, 500,000, 2,500,000 and the full 5,233,329 passages. Each larger pool contains the smaller one. Every pool includes all 13,783 distinct documents labeled relevant to these queries, covering 14,810 positive query–document judgments. The remaining passages are shuffled once with a fixed seed and added in nested prefixes, so the labeled answers remain available throughout.</p>
+<p>That keeps the retrieval task recognizable: the questions and their labeled answers stay the same, while more candidate passages enter the search. Comparing different datasets would change the task along with the document count.</p>
+<p>Each model encodes the full corpus once and reuses its vectors across the four sizes. Documents use title and text, with a 512-token input limit. All models use the same GPU, batch sizes and FP16 encoding. Search scans normalized float32 vectors with exact cosine similarity.</p>
+<h2>All three models lose ground</h2>
+<p>nDCG@10 measures how well relevant documents rank in the first ten results. Higher is better. As the corpus grows, the score drops for every model.</p>
+<figure class="chart"><div class="chartwrap"><svg viewBox="0 0 660 320" role="img" aria-labelledby="quality-title quality-desc"><title id="quality-title">Ranking quality falls as the corpus grows</title><desc id="quality-desc">The same 7,405 queries at every size. All three models lose ranking quality as the candidate pool grows; large stays ahead. Exact values are in the table below.</desc><text x="62" y="20">nDCG@10</text><line class="gl" x1="62" x2="586" y1="252.0" y2="252.0"/><text x="49" y="256.0" text-anchor="end">0.6</text><line class="gl" x1="62" x2="586" y1="185.33333333333334" y2="185.33333333333334"/><text x="49" y="189.33333333333334" text-anchor="end">0.7</text><line class="gl" x1="62" x2="586" y1="118.6666666666666" y2="118.6666666666666"/><text x="49" y="122.6666666666666" text-anchor="end">0.8</text><line class="gl" x1="62" x2="586" y1="51.99999999999994" y2="51.99999999999994"/><text x="49" y="55.99999999999994" text-anchor="end">0.9</text><text x="62.0" y="275" text-anchor="middle">50k</text><text x="321.4305950095867" y="275" text-anchor="middle">500k</text><text x="502.7647991283335" y="275" text-anchor="middle">2.5M</text><text x="586.0" y="275" text-anchor="middle">5.23M</text><polyline class="small series" points="62.0,97.86666666666662 321.4305950095867,147.33333333333331 502.7647991283335,198.26666666666665 586.0,226.79999999999995"/><circle class="small dot" cx="62.0" cy="97.86666666666662" r="4"><title>GTE-small: 0.8312</title></circle><circle class="small dot" cx="321.4305950095867" cy="147.33333333333331" r="4"><title>GTE-small: 0.7570</title></circle><circle class="small dot" cx="502.7647991283335" cy="198.26666666666665" r="4"><title>GTE-small: 0.6806</title></circle><circle class="small dot" cx="586.0" cy="226.79999999999995" r="4"><title>GTE-small: 0.6378</title></circle><text x="220" y="20" style="fill:var(--small)">GTE-small</text><polyline class="base series" points="62.0,85.06666666666663 321.4305950095867,132.2 502.7647991283335,184.66666666666669 586.0,213.60000000000002"/><circle class="base dot" cx="62.0" cy="85.06666666666663" r="4"><title>GTE-base: 0.8504</title></circle><circle class="base dot" cx="321.4305950095867" cy="132.2" r="4"><title>GTE-base: 0.7797</title></circle><circle class="base dot" cx="502.7647991283335" cy="184.66666666666669" r="4"><title>GTE-base: 0.7010</title></circle><circle class="base dot" cx="586.0" cy="213.60000000000002" r="4"><title>GTE-base: 0.6576</title></circle><text x="335" y="20" style="fill:var(--base)">GTE-base</text><polyline class="large series" points="62.0,76.66666666666666 321.4305950095867,124.2 502.7647991283335,175.7333333333333 586.0,204.26666666666665"/><circle class="large dot" cx="62.0" cy="76.66666666666666" r="4"><title>GTE-large: 0.8630</title></circle><circle class="large dot" cx="321.4305950095867" cy="124.2" r="4"><title>GTE-large: 0.7917</title></circle><circle class="large dot" cx="502.7647991283335" cy="175.7333333333333" r="4"><title>GTE-large: 0.7144</title></circle><circle class="large dot" cx="586.0" cy="204.26666666666665" r="4"><title>GTE-large: 0.6716</title></circle><text x="450" y="20" style="fill:var(--large)">GTE-large</text><text x="324" y="308" text-anchor="middle">Corpus documents (log scale)</text></svg></div><figcaption>The same 7,405 queries at every size. All three models lose ranking quality as the candidate pool grows; large stays ahead. Exact values are in the table below.</figcaption></figure><div class="tablewrap"><table class="res"><caption>Ranking quality and the large–small gap. Differences use the unrounded notebook results.</caption><thead><tr><th scope="col">Documents</th><th scope="col">Small</th><th scope="col">Base</th><th scope="col">Large</th><th scope="col">Gap (points)</th></tr></thead><tbody><tr><th scope="row">50,000</th><td>0.8312</td><td>0.8504</td><td>0.8630</td><td>+3.179</td></tr><tr><th scope="row">500,000</th><td>0.7570</td><td>0.7797</td><td>0.7917</td><td>+3.474</td></tr><tr><th scope="row">2,500,000</th><td>0.6806</td><td>0.7010</td><td>0.7144</td><td>+3.383</td></tr><tr><th scope="row">5,233,329</th><td>0.6378</td><td>0.6576</td><td>0.6716</td><td>+3.372</td></tr></tbody></table></div><p>Small falls from 0.8312 to 0.6378; large falls from 0.8630 to 0.6716. That is roughly a 19.3-point drop for small and a 19.1-point drop for large. The bigger model starts higher and stays higher, while both lose a similar amount as the candidate pool grows.</p>
+<h2>The central result: 105× more documents, a similar model gap</h2>
+<p>At the full corpus size, large beats small by <strong>3.372 nDCG points</strong>, with a paired bootstrap 95% interval of <strong>2.997 to 3.746</strong>. The quality gain is clear. Across all four sizes, however, that advantage stays between about 3.18 and 3.47 points.</p>
+<figure class="chart"><div class="chartwrap"><svg viewBox="0 0 660 320" role="img" aria-labelledby="gap-title gap-desc"><title id="gap-title">The larger model’s advantage stays close to three points</title><desc id="gap-desc">Large beats small at every size. Whiskers show paired bootstrap 95% intervals for each model gap. Points are 100 × the nDCG difference, not relative percentage gains.</desc><text x="62" y="20">Large − small · nDCG@10 points</text><line class="gl" x1="62" x2="586" y1="252.0" y2="252.0"/><text x="49" y="256.0" text-anchor="end">2.5</text><line class="gl" x1="62" x2="586" y1="185.33333333333334" y2="185.33333333333334"/><text x="49" y="189.33333333333334" text-anchor="end">3.0</text><line class="gl" x1="62" x2="586" y1="118.66666666666669" y2="118.66666666666669"/><text x="49" y="122.66666666666669" text-anchor="end">3.5</text><line class="gl" x1="62" x2="586" y1="52.0" y2="52.0"/><text x="49" y="56.0" text-anchor="end">4.0</text><path d="M62.0,200.5333333333333V121.06666666666663 M56.0,200.5333333333333H68.0 M56.0,121.06666666666663H68.0" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="62.0" cy="161.4666666666667" r="5" fill="var(--accent)"/><text x="72.0" y="165.4666666666667">3.18</text><text x="62.0" y="275" text-anchor="middle">50k</text><path d="M321.4305950095867,167.4666666666667V78.80000000000001 M315.4305950095867,167.4666666666667H327.4305950095867 M315.4305950095867,78.80000000000001H327.4305950095867" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="321.4305950095867" cy="122.13333333333333" r="5" fill="var(--accent)"/><text x="331.4305950095867" y="126.13333333333333">3.47</text><text x="321.4305950095867" y="275" text-anchor="middle">500k</text><path d="M502.7647991283335,181.6V84.80000000000001 M496.7647991283335,181.6H508.7647991283335 M496.7647991283335,84.80000000000001H508.7647991283335" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="502.7647991283335" cy="134.26666666666665" r="5" fill="var(--accent)"/><text x="512.7647991283335" y="138.26666666666665">3.38</text><text x="502.7647991283335" y="275" text-anchor="middle">2.5M</text><path d="M586.0,185.73333333333335V85.86666666666667 M580.0,185.73333333333335H592.0 M580.0,85.86666666666667H592.0" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="586.0" cy="135.73333333333335" r="5" fill="var(--accent)"/><text x="596.0" y="139.73333333333335">3.37</text><text x="586.0" y="275" text-anchor="middle">5.23M</text><text x="324" y="308" text-anchor="middle">Corpus documents (log scale)</text></svg></div><figcaption>Large beats small at every size. Whiskers show paired bootstrap 95% intervals for each model gap. Points are 100 × the nDCG difference, not relative percentage gains.</figcaption></figure>
+<p>To test whether the advantage grows, I compare each query’s large–small gap at 5.23M with its gap at 50k. The average increase is only <strong>0.193 points</strong>, with a 95% interval of <strong>−0.231 to +0.604</strong>. Since that interval includes zero, the measured increase does not establish a growing advantage.</p>
+<p>The first expansion, from 50k to 500k, does show a small increase in the large–small gap: +0.295 points, with an interval of +0.018 to +0.573. That increase does not continue consistently at larger sizes. These exploratory intervals are not adjusted for multiple comparisons.</p>
+<p>The corpus becomes about 105 times larger. Large remains the stronger retriever, but the extra documents do not produce a clear increase in its lead over small.</p>
+<h2>What does the gain mean for coverage?</h2>
+<p>Ranking quality is one view. If a later stage needs several supporting passages, it also matters whether retrieval brings back all of them. Recall@100 measures the fraction of labeled relevant documents found in the first 100 results. AllRelevant@100 measures the fraction of queries where every labeled relevant document is found.</p>
+<div class="tablewrap"><table class="res"><caption>Coverage on the full 5.23M-document corpus.</caption><thead><tr><th scope="col">Metric</th><th scope="col">Small</th><th scope="col">Base</th><th scope="col">Large</th></tr></thead><tbody><tr><th scope="row">Recall@100</th><td>77.58%</td><td>80.37%</td><td>81.95%</td></tr><tr><th scope="row">AllRelevant@100</th><td>58.97%</td><td>63.65%</td><td>66.41%</td></tr></tbody></table></div><p>Large raises AllRelevant@100 by <strong>7.44 percentage points</strong> over small. That gives a concrete reason to pay for the larger model when a downstream stage needs the complete set of supporting passages. This is a retrieval measurement; answer quality is a separate outcome.</p>
+<h2>Additional context: three datasets, different returns</h2>
+<p>A separate comparison uses the full corpus for each dataset: 42,994 WANDS products and 479 judged queries, 522,931 Quora questions and 10,000 test queries, and 5,233,329 HotpotQA passages and 7,405 test queries. WANDS combines product name, category and description; Quora and HotpotQA combine title and text. Every model receives the same input texts, without extra prompts.</p>
+<p>All three models use a 512-token limit, FP16 encoding and the same batch sizes on the same GPU. Retrieval uses exact cosine similarity over normalized float32 vectors. This removes approximate-index settings from the quality comparison. It does not isolate parameter count: the checkpoints also differ in architecture and learned representations.</p>
+<div class="tablewrap"><table class="res">
+<caption>nDCG@10 on each full corpus. Higher is better; compare models within a dataset.</caption>
+<thead><tr><th scope="col">Dataset</th><th scope="col">Small</th><th scope="col">Base</th><th scope="col">Large</th></tr></thead>
+<tbody>
+<tr><th scope="row">WANDS</th><td>0.7175</td><td>0.7165</td><td>0.7249</td></tr>
+<tr><th scope="row">Quora</th><td>0.8801</td><td>0.8815</td><td>0.8831</td></tr>
+<tr><th scope="row">HotpotQA</th><td>0.6378</td><td>0.6576</td><td>0.6716</td></tr>
+</tbody></table></div>
+<p>nDCG@10 rewards relevant documents near the top of the first ten results. WANDS uses graded relevance, distinguishing Exact from Partial matches; the other datasets use binary positive judgments. Their absolute scores describe different tasks.</p>
+<p>Large has the highest observed nDCG on all three datasets, but the size of the gain matters. On Quora, small to large adds only about 0.30 points. On WANDS, base is slightly below small, while large is about 0.74 points above small. HotpotQA shows a larger separation: about 3.37 points from small to large.</p>
+<div class="tablewrap"><table class="res">
+<caption>Each upgrade’s nDCG@10 change and paired bootstrap 95% interval, in points (100 × score difference).</caption>
+<thead><tr><th scope="col">Dataset</th><th scope="col">Small → base</th><th scope="col">Base → large</th></tr></thead>
+<tbody>
+<tr><th scope="row">WANDS</th><td>−0.104<span class="d">[−1.333, +1.104]</span></td><td>+0.840<span class="d">[−0.483, +2.144]</span></td></tr>
+<tr><th scope="row">Quora</th><td>+0.135<span class="d">[−0.089, +0.362]</span></td><td>+0.163<span class="d">[−0.071, +0.402]</span></td></tr>
+<tr><th scope="row">HotpotQA</th><td>+1.975<span class="d">[+1.632, +2.312]</span></td><td>+1.397<span class="d">[+1.040, +1.750]</span></td></tr>
+</tbody></table></div>
+<p>The adjacent upgrades on WANDS and Quora have intervals spanning zero. These runs do not establish a clear nDCG gain for either step on those datasets. Both HotpotQA upgrades have intervals above zero. The intervals resample paired query differences, so they describe query-level uncertainty conditional on these fixed model runs.</p>
+<p>HotpotQA is also the largest corpus here, but the datasets differ in their queries, documents and relevance judgments. The stronger gains on HotpotQA alone cannot show that corpus size drives the benefit. That is why the controlled corpus-size experiment is central: it measures the change in model advantage while keeping the queries and labeled relevant passages fixed.</p>
+<h2>What does the gain cost?</h2>
+<p>On the full corpus, small takes about 47 minutes to encode the documents. Base takes 61 minutes; large takes 156. The document vectors grow from 7.49 GiB to 14.97 GiB and 19.96 GiB.</p>
+<figure class="chart"><div class="chartwrap"><svg viewBox="0 0 660 320" role="img" aria-labelledby="cost-title cost-desc"><title id="cost-title">Full-corpus costs by model</title><desc id="cost-desc">Measured at 5,233,329 documents. Search is the total batched time for 7,405 queries. Vector storage counts the float32 document matrix. Each panel has its own scale.</desc><text class="name" x="14" y="26">Document encoding</text><text x="14" y="65">GTE-small</text><rect class="small" x="14" y="74" width="44.05371614690194" height="19" rx="2"/><text x="63.05371614690194" y="89">47.4</text><text x="14" y="137">GTE-base</text><rect class="base" x="14" y="146" width="56.49838428395569" height="19" rx="2"/><text x="75.49838428395569" y="161">60.8</text><text x="14" y="209">GTE-large</text><rect class="large" x="14" y="218" width="145.0" height="19" rx="2"/><text x="164.0" y="233">156.0</text><text x="14" y="300">min · zero-based bars</text><text class="name" x="234" y="26">Document vectors</text><text x="234" y="65">GTE-small</text><rect class="small" x="234" y="74" width="54.374636839047064" height="19" rx="2"/><text x="293.37463683904707" y="89">7.5</text><text x="234" y="137">GTE-base</text><rect class="base" x="234" y="146" width="108.75" height="19" rx="2"/><text x="347.75" y="161">15.0</text><text x="234" y="209">GTE-large</text><rect class="large" x="234" y="218" width="145.0" height="19" rx="2"/><text x="384.0" y="233">20.0</text><text x="234" y="300">GiB · zero-based bars</text><text class="name" x="454" y="26">Batched exact search</text><text x="454" y="65">GTE-small</text><rect class="small" x="454" y="74" width="53.62201036216599" height="19" rx="2"/><text x="512.6220103621661" y="89">11.6</text><text x="454" y="137">GTE-base</text><rect class="base" x="454" y="146" width="102.39550208071782" height="19" rx="2"/><text x="561.3955020807178" y="161">22.2</text><text x="454" y="209">GTE-large</text><rect class="large" x="454" y="218" width="145.0" height="19" rx="2"/><text x="604.0" y="233">31.4</text><text x="454" y="300">s · zero-based bars</text></svg></div><figcaption>Measured at 5,233,329 documents. Search is the total batched time for 7,405 queries. Vector storage counts the float32 document matrix. Each panel has its own scale.</figcaption></figure><div class="tablewrap"><table class="res"><caption>Full-corpus measurements from the separate corpus-size run; encoding excludes text assembly and vector writes.</caption><thead><tr><th scope="col">Measurement</th><th scope="col">Small</th><th scope="col">Base</th><th scope="col">Large</th></tr></thead><tbody><tr><th scope="row">Document encoding</th><td>47.4 min</td><td>60.8 min</td><td>156.0 min</td></tr><tr><th scope="row">Float32 document vectors</th><td>7.49 GiB</td><td>14.97 GiB</td><td>19.96 GiB</td></tr><tr><th scope="row">Batched exact search</th><td>11.61 s</td><td>22.16 s</td><td>31.38 s</td></tr></tbody></table></div><p>Small to large buys 3.37 nDCG points at roughly <strong>3.3× the document encoding time</strong> and <strong>2.67× the vector storage</strong>. The search times above cover all 7,405 queries processed in batches; they describe throughput rather than a single user request’s latency.</p>
+<p>Base offers a different trade-off. It gains about 1.97 nDCG points over small with 1.28× the encoding time, while doubling vector storage. Moving from base to large adds another 1.40 points and takes about 2.57× as long to encode the corpus. The best choice depends on how much those extra retrieval gains matter to the application.</p>
+<p>Single-query encoding is another cost. In the corpus-size run, median encoding latency was 10.77 ms for small, 10.67 ms for base and 19.46 ms for large; p95 was 11.32, 11.11 and 19.96 ms. These measurements include tokenization and transfer back to CPU, but exclude retrieval. They are not end-to-end request latency.</p>
+<h2>The takeaway</h2>
+<p><strong>Growing the corpus from 50k to 5.23M passages did not establish a growing advantage for the larger model.</strong> GTE-large’s lead over small moved from 3.179 to 3.372 nDCG@10 points: an increase of just 0.193 points, with a 95% interval of −0.231 to +0.604. All three models lost substantial ranking quality as the candidate pool expanded, and large’s lead stayed between roughly 3.18 and 3.47 points.</p>
+<p>This is the main finding of the experiment. Large offers better retrieval at every tested size, but the measured benefit is already present at 50k. In this controlled HotpotQA sample, a 105× larger corpus does not provide clear evidence that the benefit becomes greater. The interval still allows a modest increase or decrease; it does not prove the advantage is exactly constant.</p>
+<p>I would base an upgrade on the ranking or coverage gain the application needs and the cost of obtaining it. Large improves full-corpus AllRelevant@100 by 7.44 percentage points over small, at about 3.3× the document encoding time and 2.67× the vector storage. Those are measurable reasons to consider it. Corpus growth alone was not enough to demonstrate a larger payoff in this experiment.</p>
+<ul class="tags" aria-label="Topics"><li>embeddings</li><li>GTE</li><li>retrieval</li><li>HotpotQA</li><li>model size</li><li>evaluation</li></ul>
+</article>
+<footer><a href="https://github.com/enisteper1/e2e-search-lab/blob/main/retrieval/embedding_size_benchmark.ipynb" rel="noopener">Embedding benchmark notebook</a><a href="../index.html#writing">More writing</a></footer>
+</div>
+<script>
+(function(){
+  // One button cycles Light -> Reading (warm) -> Dark. The choice is shared with
+  // the homepage; until one is made, the page follows the system light/dark setting.
+  var root=document.documentElement, btn=document.getElementById("theme");
+  var MODES=["light","sepia","dark"], NAMES={light:"Light",sepia:"Reading",dark:"Dark"};
+  function cur(){ var t=root.getAttribute("data-theme"); return MODES.indexOf(t)>=0?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"); }
+  function sync(){ var m=cur(); btn.setAttribute("data-mode",m); btn.querySelector(".lbl").textContent=NAMES[m]; btn.setAttribute("aria-label","Theme: "+NAMES[m]+". Change theme"); }
+  btn.addEventListener("click",function(){
+    var next=MODES[(MODES.indexOf(cur())+1)%MODES.length];
+    root.setAttribute("data-theme",next);
+    try{localStorage.setItem("theme",next)}catch(e){}
+    sync();
+  });
+  sync();
+  // Reading time and progress bar
+  var art=document.querySelector("article");
+  var readable=art.cloneNode(true);
+  readable.querySelectorAll('svg').forEach(function(el){el.remove()});
+  var words=(readable.textContent||'').trim().split(/\s+/).length;
+  document.getElementById("rt").textContent=Math.max(1,Math.round(words/220))+" min read";
+  var bar=document.getElementById("progress");
+  function prog(){
+    var max=document.documentElement.scrollHeight-innerHeight;
+    bar.style.transform="scaleX("+(max>0?Math.min(1,scrollY/max):0)+")";
+  }
+  addEventListener("scroll",prog,{passive:true}); addEventListener("resize",prog); prog();
+})();
+</script>
+</body>
+</html>
