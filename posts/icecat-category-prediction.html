@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Product category prediction on Icecat: from TF-IDF to ModernBERT — Enis Teper</title>
+<meta name="description" content="An Icecat experiment comparing titles, descriptions, and both fields on the same products with Linear SVM and ModernBERT.">
+<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="sepia"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ground:#F2F4F3; --surface:#FFFFFF; --ink:#16202A; --muted:#56616D; --line:#D9DEE2; --accent:#1F3FC4;
+  --serif:"Newsreader","Iowan Old Style",Georgia,serif;
+  --sans:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme]){
+    --ground:#0F151B; --surface:#161E26; --ink:#E4E8EC; --muted:#9AA5B1; --line:#2A3540; --accent:#9DB0FF;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0F151B; --surface:#161E26; --ink:#E4E8EC; --muted:#9AA5B1; --line:#2A3540; --accent:#9DB0FF;
+}
+/* Reading theme: warm, paper-like tones that are easier on the eyes */
+:root[data-theme="sepia"]{
+  --ground:#F4ECD8; --surface:#FBF6E9; --ink:#3B2F22; --muted:#6B5C48; --line:#E2D5B9; --accent:#8A4B12;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.6}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.wrap{max-width:720px;margin:0 auto;padding:0 24px}
+/* Header with home link and theme button */
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0}
+.home{font-family:var(--serif);font-weight:500;font-size:21px;color:var(--ink);text-decoration:none;padding:6px 0}
+.home:hover{color:var(--accent)}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;min-width:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent)}
+.icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.icon-btn svg{width:18px;height:18px;flex:none;display:none}
+.icon-btn[data-mode="light"] .i-light,.icon-btn[data-mode="sepia"] .i-sepia,.icon-btn[data-mode="dark"] .i-dark{display:block}
+.progress{position:fixed;top:0;left:0;height:3px;width:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0);z-index:10}
+
+h1{font-family:var(--serif);font-weight:500;font-size:clamp(30px,5vw,42px);line-height:1.15;letter-spacing:-.015em;margin:28px 0 10px}
+.byline{margin:0 0 24px;font-size:14px;color:var(--muted)}
+p{margin:0 0 14px}
+.lead{font-size:19px}
+h2{font-family:var(--serif);font-weight:500;font-size:26px;line-height:1.2;margin:36px 0 10px}
+code{font-size:.92em;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.tablewrap{overflow-x:auto;margin:20px 0 4px;-webkit-overflow-scrolling:touch}
+.res{border-collapse:collapse;width:100%;min-width:460px;font-size:15px;font-variant-numeric:tabular-nums}
+.res caption{text-align:left;color:var(--muted);font-size:14px;padding-bottom:8px}
+.res th,.res td{padding:8px 12px;text-align:right;border-bottom:1px solid var(--line)}
+.res th:first-child,.res td:first-child{text-align:left}
+.res thead th{font-weight:600;border-bottom:2px solid var(--ink)}
+.res tr.best td{font-weight:600;background:var(--surface)}
+.res td .d{display:block;font-size:12.5px;color:var(--muted);font-weight:400}
+ .res tbody th{font-weight:500}
+footer{margin:56px 0 0;padding:24px 0 48px;border-top:1px solid var(--line);color:var(--muted);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+@media (max-width:560px){body{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<div class="wrap">
+  <header class="top">
+    <a class="home" href="../index.html#writing">Enis Teper</a>
+    <button type="button" class="icon-btn" id="theme" title="Change theme: Light, Reading, Dark">
+      <svg class="i-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="i-sepia" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2zM22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7z"/></svg>
+      <svg class="i-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <span class="lbl">Theme</span>
+    </button>
+  </header>
+  <main>
+  <article>
+<h1>Product category prediction on Icecat: from TF-IDF to ModernBERT</h1>
+<p class="byline"><time datetime="2026-12">December 2026</time> · <span id="rt">4 min read</span></p>
+
+<p class="lead">Imagine adding a product called “replacement battery for a cordless drill” to a catalog. It mentions a drill, but the item belongs with batteries. A good classifier has to pick out what is being sold and use the rest of the text as context. That distinction is what made me want to try product category prediction on Icecat.</p>
+<p>I wanted to know how much of the category signal lives in the title, and what the description adds once the title is available. The matched experiment gave a surprising answer. Titles alone beat descriptions for both models. Adding the description lowered Linear SVM’s macro F1 and left ModernBERT’s almost unchanged.</p>
+
+<h2>How much can the words tell us?</h2>
+<p>I started with the official Mannheim Icecat splits. The task is to assign one of 370 product categories. With titles and descriptions, the run used 489,902 training products, 122,476 validation products, and 153,095 test products. I used validation to choose configurations and kept the official test split for the final comparison.</p>
+<p>TF-IDF represents a product by the words and short phrases it contains, giving less weight to terms that occur throughout the catalog. A Linear SVM learns which of those features point to each category. That makes it a useful baseline: a phrase such as “replacement battery” can already carry most of the signal.</p>
+<p>I compared five classifiers with the same 30,000-feature representation. Linear SVM led on validation. Expanding its unigram and bigram vocabulary to 100,000 features gave the best SVM configuration.</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Baseline validation scores"><table class="res">
+<caption>Classifier comparison with 30,000 TF-IDF features.</caption>
+<thead><tr><th scope="col">Classifier</th><th scope="col">Validation macro F1</th></tr></thead>
+<tbody>
+<tr><th scope="row">Linear SVM</th><td>0.8884</td></tr>
+<tr><th scope="row">Multinomial NB</th><td>0.2706</td></tr>
+<tr><th scope="row">Complement NB</th><td>0.2256</td></tr>
+<tr><th scope="row">Logistic Regression (SGD)</th><td>0.1823</td></tr>
+<tr><th scope="row">Dummy Classifier</th><td>0.0009</td></tr>
+</tbody></table></div>
+
+<h2>The title changed the experiment</h2>
+<p>With descriptions alone, the best SVM scored 0.7805 macro F1 on validation. With titles and descriptions, it reached 0.8976. Titles can supply the product type when the description focuses on what the item does or what it works with. They also let some products with empty descriptions remain in the dataset, so the score difference includes a change in which products were evaluated.</p>
+<p>That made the neural comparison more interesting. Once the SVM had access to the title, could a model that reads the title together with the description still find useful information?</p>
+
+<h2>What context might add</h2>
+<p>DistilBERT and ModernBERT use pretrained Transformer encoders. A word’s representation depends on the words around it. In the drill example, the encoder can represent “battery for a drill” differently from “drill with battery.” A word-and-bigram SVM can learn clues such as “replacement battery,” but its category score adds up evidence from individual features. A Transformer can combine evidence across more of the input and may generalize to wording it saw less often during category training.</p>
+<p>I also tried Char-CNN, which learns local patterns from UTF-8 bytes. A model like this can pick up part numbers and short technical patterns. Each neural model started from its own description-only checkpoint and trained for three more epochs with titles and descriptions.</p>
+
+<h2>First pass: comparing four models with both fields</h2>
+<p>This run compared complete systems on the official test split. In this setup, products could remain in the split when either field provided usable text.</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Official test scores"><table class="res">
+<caption>Same 153,095 test products for all four models.</caption>
+<thead><tr><th scope="col">Model</th><th scope="col">Accuracy</th><th scope="col">Macro F1</th><th scope="col">Weighted F1</th></tr></thead>
+<tbody>
+<tr class="best"><th scope="row">ModernBERT</th><td>98.98%</td><td>0.9403</td><td>0.9897</td></tr>
+<tr><th scope="row">DistilBERT</th><td>98.91%</td><td>0.9302</td><td>0.9889</td></tr>
+<tr><th scope="row">TF-IDF + Linear SVM</th><td>98.54%</td><td>0.8993</td><td>0.9851</td></tr>
+<tr><th scope="row">Char-CNN</th><td>97.16%</td><td>0.8075</td><td>0.9706</td></tr>
+</tbody></table></div>
+<p>ModernBERT gained <strong>4.11 percentage points in macro F1</strong> over SVM, alongside a 0.44-point gain in accuracy. Macro F1 weights categories equally, so the larger gap makes category-level performance worth looking at. It does not tell us which categories improved. Char-CNN finished below SVM, so the advantage in this run belonged to the two pretrained Transformers.</p>
+<p>Contextual representations and pretraining are plausible reasons for that advantage. This experiment compares complete systems, so it cannot isolate the effects of architecture, pretraining, or the extra training. The drill example illustrates the hypothesis. A per-category error analysis would be needed to check how often the models actually resolve that kind of ambiguity.</p>
+
+<h2>Follow-up: what does the description add?</h2>
+<p>The first pass showed what models could do with both fields. To measure the contribution of each field, I kept only products with a usable title and description after cleaning and preserved their original split assignments. That left 489,757 training products, 122,448 validation products, and 153,046 test products. Within this subset, every condition saw the same products.</p>
+<p>I kept the SVM settings fixed and fitted a separate TF-IDF vocabulary for each input. Each ModernBERT condition started from the same pretrained weights and fine-tuned for three epochs, with a 128-token input limit and checkpoint selection by validation macro F1. This differs from the first pass, where the neural models continued from checkpoints already trained on Icecat descriptions.</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Matched test scores by input"><table class="res">
+<caption>Official test results on the same 153,046 products with both fields present.</caption>
+<thead><tr><th scope="col">Input</th><th scope="col">SVM accuracy</th><th scope="col">SVM macro F1</th><th scope="col">ModernBERT accuracy</th><th scope="col">ModernBERT macro F1</th></tr></thead>
+<tbody>
+<tr><th scope="row">Title only</th><td>98.64%</td><td>0.9279</td><td>98.75%</td><td>0.9303</td></tr>
+<tr><th scope="row">Description only</th><td>95.10%</td><td>0.7855</td><td>94.67%</td><td>0.7683</td></tr>
+<tr><th scope="row">Title + description</th><td>98.54%</td><td>0.8993</td><td>98.87%</td><td>0.9303</td></tr>
+</tbody></table></div>
+<p><strong>The title carried most of the signal.</strong> Adding the description to the title lowered SVM macro F1 by 2.86 percentage points. One possible explanation is that extra words about specifications and compatible products dilute clues about the item itself. The experiment measured the score change. It did not trace which terms drove individual errors.</p>
+<p>For ModernBERT, both inputs round to <strong>0.9303 macro F1</strong>, with an unrounded difference of about 0.001 percentage points. Accuracy rose by 0.12 points with the description. This is consistent with the encoder being better able to use or discount extra context, but the aggregate scores cannot show how it did so. ModernBERT also scored below SVM with descriptions alone, so its advantage depended on the input.</p>
+
+<h2>Where I would start next time</h2>
+<p>I would start with the title and a strong lexical baseline. On matched titles, SVM reached 0.9279 macro F1, about a quarter of a percentage point behind ModernBERT. I would then look at products with ambiguous or model-number-heavy titles to see when the description fixes a mistake and when it creates one. The aggregate results give a reason to look at those cases before making descriptions the default input.</p>
+  </article>
+  </main>
+  <footer>
+    <a href="https://github.com/enisteper1/e2e-search-lab/blob/main/category_prediction/icecat_baseline.ipynb" rel="noopener">SVM notebook</a>
+    <a href="https://github.com/enisteper1/e2e-search-lab/blob/main/category_prediction/icecat_neural_classification.ipynb" rel="noopener">Neural notebook</a>
+    <a href="../index.html#writing">More writing</a>
+  </footer>
+</div>
+<script>
+(function(){
+  // One button cycles Light -> Reading (warm) -> Dark. The choice is shared with
+  // the homepage; until one is made, the page follows the system light/dark setting.
+  var root=document.documentElement, btn=document.getElementById("theme");
+  var MODES=["light","sepia","dark"], NAMES={light:"Light",sepia:"Reading",dark:"Dark"};
+  function cur(){ var t=root.getAttribute("data-theme"); return MODES.indexOf(t)>=0?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"); }
+  function sync(){ var m=cur(); btn.setAttribute("data-mode",m); btn.querySelector(".lbl").textContent=NAMES[m]; btn.setAttribute("aria-label","Theme: "+NAMES[m]+". Change theme"); }
+  btn.addEventListener("click",function(){
+    var next=MODES[(MODES.indexOf(cur())+1)%MODES.length];
+    root.setAttribute("data-theme",next);
+    try{localStorage.setItem("theme",next)}catch(e){}
+    sync();
+  });
+  sync();
+  // Reading time and progress bar
+  var art=document.querySelector("article");
+  var readable=art.cloneNode(true);
+  readable.querySelectorAll('svg').forEach(function(el){el.remove()});
+  var words=(readable.textContent||'').trim().split(/\s+/).length;
+  document.getElementById("rt").textContent=Math.max(1,Math.round(words/220))+" min read";
+  var bar=document.getElementById("progress");
+  function prog(){
+    var max=document.documentElement.scrollHeight-innerHeight;
+    bar.style.transform="scaleX("+(max>0?Math.min(1,scrollY/max):0)+")";
+  }
+  addEventListener("scroll",prog,{passive:true}); addEventListener("resize",prog); prog();
+})();
+</script>
+</body>
+</html>
